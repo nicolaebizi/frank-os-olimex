@@ -1,10 +1,12 @@
 /*
- * FRANK OS — PIO UART Serial Driver (ESP-01 Netcard)
+ * FRANK OS — PIO UART Serial Driver (ESP-01/ESP12 Netcard)
  * Copyright (c) 2026 Mikhail Matveev <xtreme@rh1.tech>
  * https://rh1.tech
  *
- * PIO-based UART on PIO2 (gpio base=16) for the ESP-01 netcard.
- * PIO0 = PS/2, PIO1 = I2S audio; only PIO2 can reach pins 38/39.
+ * PIO-based UART on PIO2 for the ESP netcard.
+ * Both boards:     PIO2 gpio base=16, netcard on pins 38/39.
+ * Olimex RP2350PC: the ESP12 netcard was physically moved to 38/39 by
+ * the user; pins 0/1 there are the debug console (hardware UART0).
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
@@ -20,8 +22,9 @@
 void serial_init(void);
 
 /* Reconfigure the running PIO UART to use new RX/TX GPIO pins at runtime.
- * Pins must be in the PIO2 window (16..47). Safe to call after serial_init();
- * releases the previous pins, resets the RX ring buffer, and re-arms the SMs. */
+ * Pins must be in the active PIO2 window (Olimex: 0..31, M2: 16..47).
+ * Safe to call after serial_init(); releases the previous pins, resets
+ * the RX ring buffer, and re-arms the SMs. */
 void serial_set_pins(uint8_t rx_pin, uint8_t tx_pin);
 
 /* Currently active RX/TX GPIO pins. */

@@ -8,7 +8,10 @@ set(sdkVersion 2.2.0)
 set(toolchainVersion 14_2_Rel1)
 set(picotoolVersion 2.2.0)
 set(picoVscode ${USERHOME}/.pico-sdk/cmake/pico-vscode.cmake)
-if (EXISTS ${picoVscode})
+# Respect an explicit/cached PICO_SDK_PATH — the helper would otherwise
+# unconditionally override it (its pinned ~/.pico-sdk/sdk/<sdkVersion>
+# symlink can dangle when the SDK is provided via -DPICO_SDK_PATH).
+if (EXISTS ${picoVscode} AND NOT DEFINED PICO_SDK_PATH)
     include(${picoVscode})
 endif()
 # ====================================================================================

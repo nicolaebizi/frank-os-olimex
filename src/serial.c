@@ -1,18 +1,17 @@
 /*
- * FRANK OS — PIO UART Serial Driver (ESP-01 Netcard)
+ * FRANK OS — PIO UART Serial Driver (ESP-01/ESP12 Netcard)
  * Copyright (c) 2026 Mikhail Matveev <xtreme@rh1.tech>
- * https://rh1.tech
  *
- * ESP-01 wiring (pins from ESP-01's perspective):
- *   ESP-01 RX <- GPIO39 (our TX)
- *   ESP-01 TX -> GPIO38 (our RX)
+ * ESP-12 netcard wiring (both M2 and Olimex), pins from the board's
+ * perspective (ESP12 logic: our TX drives the ESP's RX):
+ *   our TX = GPIO38 -> ESP12 RX
+ *   our RX = GPIO39 <- ESP12 TX
  *
- * We use PIO-based UART on PIO2 with GPIO base = 16 so it can reach pins
- * 38/39 (RP2350B 48-pin package). PIO0 is used by PS/2 (pins 0-3) and
- * PIO1 by I2S audio (pins 9-11), both of which require GPIO base = 0 and
- * therefore cannot address pins ≥ 32.
+ * We use PIO-based UART on PIO2. PIO0 is used by PS/2 (pins 0-3) and
+ * PIO1 by I2S audio, both of which require GPIO base = 0.  The netcard
+ * sits on pins 38/39, so PIO2 runs with GPIO base = 16 (window 16-47).
  *
- * Uses PIO RX interrupt to drain into a 2KB ring buffer so we never
+ * Uses PIO RX interrupt to drain into a ring buffer so we never
  * lose bytes even when the main loop is busy.
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
@@ -31,19 +30,19 @@
 #include "uart_tx.pio.h"
 #include "uart_rx.pio.h"
 
-/* PIO UART on PIO2. PIO0 = PS/2 (base 0), PIO1 = I2S (base 0);
- * only PIO2 is free to set GPIO base = 16 so pins 38/39 are reachable. */
+/* PIO UART on PIO2. PIO0 = PS/2 (base 0), PIO1 = I2S audio (base 0).
+ * Netcard on 38/39 -> PIO2 needs GPIO base = 16 (pins 16-47). */
 #define SERIAL_PIO      pio2
 #define SERIAL_PIO_IRQ  PIO2_IRQ_0
 #define SERIAL_PIO_GPIO_BASE  16
 
-/* ESP-01 pins: our TX = GPIO39 (to ESP RX), our RX = GPIO38 (from ESP TX) */
+/* Our TX = GPIO38 (to ESP RX), our RX = GPIO39 (from ESP TX). */
 #define PIN_TX          NETCARD_PIN_TX
 #define PIN_RX          NETCARD_PIN_RX
 
 #define SERIAL_BAUD     NETCARD_BAUD
 
-/* PIO2 GPIO base window: pins must fall in [16, 47]. */
+/* PIO2 GPIO base window: pins must fall inside the active window. */
 #define SERIAL_PIN_MIN  16
 #define SERIAL_PIN_MAX  47
 

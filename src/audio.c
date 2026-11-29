@@ -25,6 +25,9 @@
 #include "audio.h"
 #include "board_config.h"
 #include "audio_i2s.pio.h"
+#ifdef BOARD_OLIMEX
+#include "es8311_init.h"
+#endif
 
 #include <stdio.h>
 #include <string.h>
@@ -76,9 +79,47 @@ static i2s_fill_cb_t fill_callback = NULL;
 static void audio_dma_irq_handler(void);
 
 /*==========================================================================
+ * Olimex codec bring-up — power the ES8311 LDO and configure the codec
+ * over I2C BEFORE the I2S clocks start. Without this the codec stays in
+ * reset (LDO off) and the headphone output remains muted.
+ *==========================================================================*/
+#ifdef BOARD_OLIMEX
+/* FRANK-OS FIX: sleep_ms hangs after the clock dance (frozen time base) —
+ * delay via CPU cycles instead of the timer/tick infrastructure. */
+static void cyc_delay_ms(uint32_t ms) {
+    uint32_t cycles = (clock_get_hz(clk_sys) / 1000u) * ms;
+    for (volatile uint32_t i = 0; i < cycles / 4u; i++) __asm volatile("nop");
+}
+
+static void es8311_board_init(void) {
+    /* Codec LDO enable (GP22) — must be high before touching the codec */
+    gpio_init(ES8311_LDO_PIN);
+    gpio_set_dir(ES8311_LDO_PIN, GPIO_OUT);
+    gpio_put(ES8311_LDO_PIN, 1);
+    cyc_delay_ms(50);   /* LDO + codec power-up settle */
+
+    /* I2C control init (SDA=GP32, SCL=GP33 @ 400 kHz, addr 0x18):
+     * clocks from BCLK (32 x fs), 16-bit I2S Philips, DAC un-muted,
+     * headphone volume -32 dB. */
+    int rc = es8311_init(ES8311_I2C_SDA_PIN, ES8311_I2C_SCL_PIN);
+    if (rc == 0) {
+        printf("ES8311 codec initialized (I2C GP%d/GP%d, hp -32 dB)\n",
+               ES8311_I2C_SDA_PIN, ES8311_I2C_SCL_PIN);
+    } else {
+        printf("ES8311 codec init FAILED (rc=%d reg=0x%02x val=0x%02x)\n",
+               rc, es8311_last_rb_reg, es8311_last_rb_val);
+    }
+}
+#endif /* BOARD_OLIMEX */
+
+/*==========================================================================
  * i2s_init — PIO1 + DMA ping-pong setup
  *==========================================================================*/
 void i2s_init(i2s_config_t *config) {
+#ifdef BOARD_OLIMEX
+    es8311_board_init();
+#endif
+
     audio_pio = config->pio;
     dma_transfer_count = config->dma_trans_count;
 

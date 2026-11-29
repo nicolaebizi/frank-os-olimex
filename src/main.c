@@ -1096,12 +1096,12 @@ int main(void) {
     }
 
     printf("\n== FRANK OS ==\n");
-    printf("BUILD: v1.04-olimex (Olimex RP2350PC port)\n"); stdio_flush();
+    printf("BUILD: v1.04-olimex-d (netcard 38/39, console 0/1)\n"); stdio_flush();
 #ifdef BOARD_OLIMEX
     printf("Board: Olimex RP2350PC (HDMI D0=12/13 CK=14/15 D2=16/17 D1=18/19, "
            "PSRAM CS1=GPIO8, SD spi1 CS=9 SCK=10 CMD=11 DAT0=24, "
-           "ESP12 WiFi on UART0 GP0/1, user console PIO UART GP38/39, "
-           "USB HID)\n");
+           "debug console UART0 GP0/1, netcard ESP12 on PIO UART GP38/39, "
+           "audio ES8311 I2C GP32/33, USB HID)\n");
 #endif
     printf("CPU: %lu MHz\n", (unsigned long)(clock_get_hz(clk_sys) / 1000000));
     printf("Scheduler: FreeRTOS\n");
@@ -1135,8 +1135,8 @@ int main(void) {
 
 #ifndef BOARD_OLIMEX
     /* PS/2 (unified driver): M2 only. On Olimex RP2350PC PS/2 is OFF —
-     * GPIO0/1 are the UART console / UEXT1, GPIO9 would collide with the
-     * SD CS. Input comes from USB HID exclusively. */
+     * GPIO0/1 are the debug console (UART0) and GPIO9 would collide with
+     * the SD CS. Input comes from USB HID exclusively. */
     printf("Initializing PS/2 (unified driver)...\n"); stdio_flush();
     if (ps2_init(pio0, PS2_PIN_CLK, PS2_MOUSE_CLK)) {
         printf("PS/2 PIO initialized (kbd CLK=%d, mouse CLK=%d)\n",
@@ -1159,7 +1159,7 @@ int main(void) {
     }
     stdio_flush();
 #else
-    printf("PS/2 disabled (Olimex: GPIO0/1 = UART console; input = USB HID)\n");
+    printf("PS/2 disabled (Olimex: GPIO0/1 = ESP12 WiFi netcard; input = USB HID)\n");
     stdio_flush();
 #endif
 
@@ -1192,10 +1192,11 @@ int main(void) {
     /* Apply saved volume from settings */
     snd_set_volume(settings_get()->volume);
 
-    /* Initialize PIO UART for ESP-01 netcard (uses PIO2 with GPIO base=16
-     * so pins 38/39 are reachable). Independent of PIO1/audio state.
-     * Moved to netcard_task start so USB CDC has enumerated and its
-     * diagnostic prints can actually be read. */
+    /* Initialize PIO UART for ESP-12 netcard (uses PIO2 with GPIO base=16
+     * so pins 38/39 are reachable on both boards). Independent of
+     * PIO1/audio state.
+     * Moved to netcard_task start so the console UART has enumerated and
+     * its diagnostic prints can actually be read. */
     printf("Deferring PIO UART init to netcard_task...\n"); stdio_flush();
 
     /* Load saved WiFi config from /fos/wifi.dat */

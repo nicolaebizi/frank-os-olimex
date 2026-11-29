@@ -32,8 +32,11 @@ pico_board_cmake_set(PICO_PLATFORM, rp2350)
 #endif
 
 #ifdef BOARD_OLIMEX
-// Olimex RP2350PC: UART0 console on UEXT1 GPIO0/1 — upstream M2 has no UART
-// console (uses USB CDC); without these, stdio_uart_init compiles to a no-op.
+// Olimex RP2350PC: debug/user serial console on UART0 GP0/1 (USB adapter,
+// the RP2350's native UART0 pins). The ESP12 WiFi netcard was physically
+// moved to GPIO38/39 by the user (handled by the PIO UART, not stdio).
+// Without the PICO_DEFAULT_UART defines, stdio_uart_init compiles to a
+// no-op.
 #ifndef PICO_DEFAULT_UART
 #define PICO_DEFAULT_UART 0
 #endif

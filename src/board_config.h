@@ -30,11 +30,15 @@
  *                (R/G swap applied upfront in src/config.h, pinout 0)
  *   PSRAM:       QMI CS1 = GPIO8  (NOT GPIO47 despite RP2350B silicon)
  *   SD Card:     SPI1 — CS=9, SCK=10, CMD=11, DAT0=24
- *                (GPIO22 = codec LDO — must NOT be touched)
  *   I2S Audio:   DATA=31, BCK=30, LRCK=29 (LRCK below BCK -> PIO variant)
+ *   Codec:       ES8311 — LDO enable=GP22, I2C SDA=GP32/SCL=GP33 (addr 0x18)
+ *   Netcard:     ESP12 WiFi on GPIO38/39 (user moves it there physically):
+ *                GP38 = our TX -> ESP12 RX, GP39 = our RX <- ESP12 TX
+ *                (PIO UART on PIO2, GPIO base=16)
+ *   Console:     UART0 GP0/GP1 @ 115200 (RP2350B: GP0=UART0_TX,
+ *                GP1=UART0_RX) — debug/user serial adapter
  *   Input:       USB HID only; NES pad off (GPIO9 = SD CS conflict);
- *                PS/2 off (GPIO0/1 = UEXT1 = UART console)
- *   Console:     UART0 GP0/GP1 @ 115200
+ *                PS/2 off (input = USB HID only)
  */
 
 //=============================================================================
@@ -54,7 +58,7 @@
 // Olimex RP2350PC Layout
 //=============================================================================
 // PS/2 pins defined for reference only — PS/2 is NOT initialized on
-// Olimex (GPIO0/1 are the UART console / UEXT1). main.c skips ps2_init()
+// Olimex (GPIO0/1 are the ESP12 netcard UART). main.c skips ps2_init()
 // and the ps2 driver is safe when uninitialized.
 #define PS2_PIN_CLK  2
 #define PS2_PIN_DATA 3
@@ -97,6 +101,15 @@ static inline uint get_psram_pin(void) {
 #define I2S_DATA_PIN       31   /* I2S serial data */
 #define I2S_CLOCK_PIN_BASE 29   /* sideset base: bit0->GP29 (LRCK), bit1->GP30 (BCK) */
 #define I2S_LRCK_BELOW_BCK 1
+
+//=============================================================================
+// ES8311 audio codec — control side (the I2S side is the block above).
+//   GP22 = codec LDO enable (high = powered); never used by the SD driver.
+//   GP32/GP33 = I2C for the codec (RP2350B: these pins are I2C0-capable).
+//=============================================================================
+#define ES8311_LDO_PIN       22
+#define ES8311_I2C_SDA_PIN   32
+#define ES8311_I2C_SCL_PIN   33
 
 #else /* BOARD_OLIMEX */
 
@@ -147,13 +160,24 @@ static inline uint get_psram_pin(void) {
 
 #endif /* BOARD_OLIMEX */
 
+#ifdef BOARD_OLIMEX
 //=============================================================================
-// ESP-01 Netcard — PIO UART on GPIO 38/39
+// ESP-12 Netcard — PIO UART on GPIO 38/39 (user moved ESP12 there physically).
+//   Board wiring (ESP12 logic): our TX -> ESP12 RX, our RX <- ESP12 TX
+//     GP38 = our TX, drives the ESP12's RX input
+//     GP39 = our RX, samples the ESP12's TX output
+//=============================================================================
+#define NETCARD_PIN_TX  38
+#define NETCARD_PIN_RX  39
+#else /* BOARD_OLIMEX */
+//=============================================================================
+// ESP-01 Netcard — PIO UART on GPIO 38/39 (M2 board wiring)
 //   Board wiring: GP38 → ESP's RX pin (we transmit here)
 //                 GP39 ← ESP's TX pin (we receive here)
 //=============================================================================
-#define NETCARD_PIN_TX  38   /* our TX (drives ESP RX) */
-#define NETCARD_PIN_RX  39   /* our RX (samples ESP TX) */
+#define NETCARD_PIN_TX  38
+#define NETCARD_PIN_RX  39
+#endif /* BOARD_OLIMEX */
 #define NETCARD_BAUD    115200
 
 //=============================================================================
