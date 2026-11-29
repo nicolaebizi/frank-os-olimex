@@ -358,6 +358,15 @@ void rtc_init(void) {
     if (cfg && cfg->rtc_scl_pin) scl_pin = cfg->rtc_scl_pin;
     if (cfg && cfg->rtc_sda_pin) sda_pin = cfg->rtc_sda_pin;
 
+#ifdef BOARD_OLIMEX
+    /* Olimex: GP29/30/31 are the I2S audio header — a stale /fos/settings.dat
+     * saved with the old M2 defaults (SCL=29/SDA=28, SDA lands on GP28 but
+     * SCL collides with I2S LRCK GP29) must never route the bit-bang I2C
+     * there. Fall back to the Olimex DS3231 pins (SCL=37/SDA=36). */
+    if (scl_pin >= 29 && scl_pin <= 31) scl_pin = RTC_PIN_SCL;
+    if (sda_pin >= 29 && sda_pin <= 31) sda_pin = RTC_PIN_SDA;
+#endif
+
     bus_mutex = xSemaphoreCreateMutex();
 
 #if !RTC_AUTOSTART

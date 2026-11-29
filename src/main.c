@@ -1096,7 +1096,7 @@ int main(void) {
     }
 
     printf("\n== FRANK OS ==\n");
-    printf("BUILD: v1.04-olimex-d (netcard 38/39, console 0/1)\n"); stdio_flush();
+    printf("BUILD: v1.04-olimex-e (rtc DS3231 GP36/37)\n"); stdio_flush();
 #ifdef BOARD_OLIMEX
     printf("Board: Olimex RP2350PC (HDMI D0=12/13 CK=14/15 D2=16/17 D1=18/19, "
            "PSRAM CS1=GPIO8, SD spi1 CS=9 SCK=10 CMD=11 DAT0=24, "
@@ -1177,14 +1177,12 @@ int main(void) {
     /* Load persistent settings from /fos/settings.dat (safe if no SD) */
     settings_load();
 
-    /* Initialize DS3231 RTC (bit-banged I2C on configurable pins). */
-#ifndef BOARD_OLIMEX
+    /* Initialize DS3231 RTC (bit-banged I2C on configurable pins).
+     * Olimex: user-wired DS3231 at SDA=GP36 / SCL=GP37 (I2C0-capable pair,
+     * free on this board). rtc_init() uses the board defaults from
+     * board_config.h and guards against stale settings pointing at the
+     * I2S audio header (GP29/30/31). */
     rtc_init();
-#else
-    /* No DS3231 on Olimex RP2350PC; GP29/30/31 are the I2S audio header —
-     * leave them alone (clock falls back to internal time). */
-    printf("RTC disabled (Olimex: no DS3231, GP28/29 reserved for audio)\n");
-#endif
 
     /* Initialize sound mixer (starts I2S at 44100 Hz, DMA plays silence) */
     snd_init();

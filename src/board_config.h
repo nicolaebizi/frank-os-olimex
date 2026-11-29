@@ -182,10 +182,20 @@ static inline uint get_psram_pin(void) {
 
 //=============================================================================
 // DS3231MZ Real-Time Clock — bit-banged I2C
-//   Board wiring: SCL=GP29, SDA=GP28 (defaults; user-configurable)
+//   M2 wiring:   SCL=GP29, SDA=GP28
+//   Olimex:      SCL=GP37, SDA=GP36 (user-wired DS3231; GP36/37 are the
+//                I2C0-capable pair on RP2350B and are unused by HDMI/SD/
+//                audio/netcard). Driver is bit-banged GPIO, so no hardware
+//                I2C block is claimed. Still user-configurable via settings
+//                and the Clock app.
 //=============================================================================
+#ifdef BOARD_OLIMEX
+#define RTC_PIN_SCL     37
+#define RTC_PIN_SDA     36
+#else
 #define RTC_PIN_SCL     29
 #define RTC_PIN_SDA     28
+#endif
 #define RTC_I2C_ADDR    0x68   /* DS3231 7-bit address */
 
 #endif // BOARD_CONFIG_H
