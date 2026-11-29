@@ -20,8 +20,12 @@ bool sdcard_mount(void) {
      * Use longer delays to give the card time to stabilize. */
     FRESULT res = FR_NOT_READY;
     for (int attempt = 0; attempt < 5; attempt++) {
+        printf("SD10: f_mount attempt %d (disk_initialize -> CMD0/CMD8 via FatFs)\n",
+               attempt + 1); stdio_flush();
         f_mount(NULL, "", 0);  /* unmount first to reset state */
         res = f_mount(&fatfs, "", 1);
+        printf("SD11: f_mount attempt %d res=%d (%s)\n", attempt + 1, res,
+               res == FR_OK ? "OK" : "fail"); stdio_flush();
         if (res == FR_OK) break;
         printf("SD mount attempt %d failed: %d\n", attempt + 1, res);
         sleep_ms(500);

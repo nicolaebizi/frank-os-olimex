@@ -14,7 +14,7 @@
 /*
  * Board Configuration for FRANK OS
  *
- * M2-only build (M1 is no longer supported).
+ * M2 build (upstream) or Olimex RP2350PC port (-DBOARD_OLIMEX=1).
  *
  * M2 GPIO Layout:
  *   PS/2 Mouse:  CLK=0, DATA=1
@@ -23,12 +23,22 @@
  *   PSRAM:       CS=8
  *   I2S Audio:   DATA=9, BCLK=10, LRCLK=11
  *   HDMI (HSTX): CLK-=12, CLK+=13, D0-=14, D0+=15, D1-=16, D1+=17, D2-=18, D2+=19
+ *
+ * Olimex RP2350PC (Rev.A1) layout — proven recipe (pico-nes-olimex,
+ * snes-olimex, c64-olimex):
+ *   HDMI (HSTX): D0=12/13, CK=14/15 (middle), D2=16/17, D1=18/19
+ *                (R/G swap applied upfront in src/config.h, pinout 0)
+ *   PSRAM:       QMI CS1 = GPIO8  (NOT GPIO47 despite RP2350B silicon)
+ *   SD Card:     SPI1 — CS=9, SCK=10, CMD=11, DAT0=24
+ *                (GPIO22 = codec LDO — must NOT be touched)
+ *   I2S Audio:   DATA=31, BCK=30, LRCK=29 (LRCK below BCK -> PIO variant)
+ *   Input:       USB HID only; NES pad off (GPIO9 = SD CS conflict);
+ *                PS/2 off (GPIO0/1 = UEXT1 = UART console)
+ *   Console:     UART0 GP0/GP1 @ 115200
  */
 
-#define BOARD_M2
-
 //=============================================================================
-// CPU Speed Defaults
+// CPU Speed Defaults (both boards; 504/166 validated on Olimex RP2350PC)
 //=============================================================================
 #ifndef CPU_CLOCK_MHZ
 #define CPU_CLOCK_MHZ 504
@@ -37,6 +47,60 @@
 #ifndef CPU_VOLTAGE
 #define CPU_VOLTAGE VREG_VOLTAGE_1_65
 #endif
+
+#ifdef BOARD_OLIMEX
+
+//=============================================================================
+// Olimex RP2350PC Layout
+//=============================================================================
+// PS/2 pins defined for reference only — PS/2 is NOT initialized on
+// Olimex (GPIO0/1 are the UART console / UEXT1). main.c skips ps2_init()
+// and the ps2 driver is safe when uninitialized.
+#define PS2_PIN_CLK  2
+#define PS2_PIN_DATA 3
+
+#define PS2_MOUSE_CLK  0
+#define PS2_MOUSE_DATA 1
+
+//=============================================================================
+// SD Card (SPI1 — CS=9, SCK=10, CMD=11, DAT0=24)
+// GPIO22 = codec LDO enable on this board — never used for SD.
+//=============================================================================
+#define SDCARD_SPI_BUS  spi1
+
+#define SDCARD_PIN_CLK  10  /* SPI1 SCK */
+#define SDCARD_PIN_CMD  11  /* SPI1 TX / MOSI */
+#define SDCARD_PIN_D0   24  /* SPI1 RX / MISO */
+#define SDCARD_PIN_D3   9   /* SPI1 CSn (also plain GPIO CS) */
+
+//=============================================================================
+// PSRAM — QMI CS1 = GPIO8, FIXED (proven on 5 Olimex ports). The silicon is
+// RP2350B (QFN-80), but the PSRAM is NOT on GP47; the package auto-detect
+// below would pick the wrong pin on this board.
+//=============================================================================
+#define PSRAM_PIN_RP2350A 8
+#define PSRAM_PIN_RP2350B 47
+#define PSRAM_PIN_FIX     8
+
+#if PICO_RP2350
+#include "hardware/structs/sysinfo.h"
+static inline uint get_psram_pin(void) {
+    return PSRAM_PIN_FIX;
+}
+#endif
+
+//=============================================================================
+// Audio — I2S via PIO1 on the Olimex audio header (proven snes-olimex):
+// DATA=31, LRCK=29, BCK=30. LRCK sits BELOW BCK, so the PIO sideset pair
+// is swapped via the audio_i2s_lrck_low program variant (I2S_LRCK_BELOW_BCK).
+//=============================================================================
+#define I2S_DATA_PIN       31   /* I2S serial data */
+#define I2S_CLOCK_PIN_BASE 29   /* sideset base: bit0->GP29 (LRCK), bit1->GP30 (BCK) */
+#define I2S_LRCK_BELOW_BCK 1
+
+#else /* BOARD_OLIMEX */
+
+#define BOARD_M2
 
 //=============================================================================
 // M2 Layout Configuration
@@ -80,6 +144,8 @@ static inline uint get_psram_pin(void) {
 //=============================================================================
 #define I2S_DATA_PIN       9    /* I2S serial data */
 #define I2S_CLOCK_PIN_BASE 10   /* BCLK=10, LRCLK=11 */
+
+#endif /* BOARD_OLIMEX */
 
 //=============================================================================
 // ESP-01 Netcard — PIO UART on GPIO 38/39

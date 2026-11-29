@@ -102,10 +102,18 @@ void i2s_init(i2s_config_t *config) {
     audio_sm = pio_claim_unused_sm(audio_pio, true);
     config->sm = audio_sm;
 
-    /* Load PIO program */
+    /* Load PIO program. On Olimex RP2350PC the LRCK pin sits BELOW the BCK
+     * pin (GP29 = LRCK, GP30 = BCK), so the sideset pair is swapped via the
+     * audio_i2s_lrck_low variant (proven in frank-snes-olimex). */
+#ifdef I2S_LRCK_BELOW_BCK
+    pio_program_offset = pio_add_program(audio_pio, &audio_i2s_lrck_low_program);
+    audio_i2s_lrck_low_program_init(audio_pio, audio_sm, pio_program_offset,
+                                    config->data_pin, config->clock_pin_base);
+#else
     pio_program_offset = pio_add_program(audio_pio, &audio_i2s_program);
     audio_i2s_program_init(audio_pio, audio_sm, pio_program_offset,
                            config->data_pin, config->clock_pin_base);
+#endif
 
     /* Drain the TX FIFO */
     pio_sm_clear_fifos(audio_pio, audio_sm);

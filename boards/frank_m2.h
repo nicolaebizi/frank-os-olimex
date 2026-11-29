@@ -31,6 +31,20 @@ pico_board_cmake_set(PICO_PLATFORM, rp2350)
 #define PICO_DEFAULT_LED_PIN 25
 #endif
 
+#ifdef BOARD_OLIMEX
+// Olimex RP2350PC: UART0 console on UEXT1 GPIO0/1 — upstream M2 has no UART
+// console (uses USB CDC); without these, stdio_uart_init compiles to a no-op.
+#ifndef PICO_DEFAULT_UART
+#define PICO_DEFAULT_UART 0
+#endif
+#ifndef PICO_DEFAULT_UART_TX_PIN
+#define PICO_DEFAULT_UART_TX_PIN 0
+#endif
+#ifndef PICO_DEFAULT_UART_RX_PIN
+#define PICO_DEFAULT_UART_RX_PIN 1
+#endif
+#endif
+
 // --- FLASH ---
 #define PICO_BOOT_STAGE2_CHOOSE_W25Q080 1
 

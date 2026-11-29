@@ -37,9 +37,33 @@
 #define DISPHSTX_USE_VGA    0
 #endif
 
-// M2 DVI pinout: CLK-=12, CLK+=13, D0-=14, D0+=15, D1-=16, D1+=17, D2-=18, D2+=19
+// VGA pinout unused on this build (DISPHSTX_USE_VGA 0)
 #define DISPHSTX_VGA_PINOUT 0       // VGA
-#define DISPHSTX_DVI_PINOUT 2       // order CLK-..D2+
+
+// Olimex RP2350PC (Rev.A1) DVI pinout — proven recipe from pico-nes-olimex /
+// snes-olimex / c64-olimex, RE-DERIVED for the DispHSTX structure:
+//
+// The upstream M2 build used DISPHSTX_DVI_PINOUT 2 ("order CLK-..D2+",
+// D2+=19, D1+=17, D0+=15, CLK+=13), which on the Olimex HDMI connector
+// routes the TMDS RED lane data to GPIOs 18/19 — the physical D1/GREEN
+// pair — and GREEN lane data to GPIOs 16/17 (physical D2/RED pair):
+// R/G comes out inverted on this board (proven on pico-nes and
+// snes-olimex; c64 was 1:1, the rh1tech-modern packing inverts R/G).
+//
+// The Olimex fix (SWAP R/G upfront, no hardware iteration needed) maps to
+// the default breakout pinout on this driver, which routes each TMDS lane
+// through hstx_ctrl_hw->bit[] exactly as the proven serializer window:
+//   bit0/1 of the proven PIO window (pins 12/13) = D0 pair  = lane 0 BLUE
+//   bit2/3 (pins 14/15) = CK pair, embedded (HSTX generated clock) = middle
+//   bit4/5 (pins 16/17) = D2 pair  = lane 2 RED    <- swapped vs upstream
+//   bit6/7 (pins 18/19) = D1 pair  = lane 1 GREEN  <- swapped vs upstream
+// (disphstx_dvi.c: word bits 0..9 = lane0, 10..19 = lane1, 20..29 = lane2;
+//  red is packed at <<20 in DispHstxRgbToTmds* / EXPAND_TMDS lane 2.)
+//
+// invert_diffpairs = 0: the "-" outputs carry the INV-complement of the
+// "+" output (HSTX_BIT|B16) — that is the differential signalling itself,
+// not a libdvi-style diffpair inversion; no pair-level invert is applied.
+#define DISPHSTX_DVI_PINOUT 0       // D0=12/13, CK=14/15, D2=16/17, D1=18/19
 
 // Disable unused formats to save RAM
 #define DISPHSTX_USE_FORMAT_1           0

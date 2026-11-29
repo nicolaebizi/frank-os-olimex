@@ -19,6 +19,9 @@
 #include "pio_spi.h"
 #endif
 #include "hardware/gpio.h"
+#include <stdio.h>
+#include <stdbool.h>
+#include <stdint.h>
 
 /* FreeRTOS yield instead of HDMI restart */
 #include "FreeRTOS.h"
@@ -267,19 +270,34 @@ DSTATUS disk_initialize(BYTE drv) {
     uint32_t t;
 
     if (drv) return STA_NOINIT;
+    printf("SD1: disk_initialize: before init_spi (spi1 CS=9 SCK=10 MOSI=11 MISO=24)\n"); stdio_flush();
     init_spi();
-    sleep_ms(10);
+    printf("SD2: init_spi done: gpio funcs + spi_init(100kHz) + DMA claimed\n"); stdio_flush();
+    printf("SD2t: time_us=%llu (nosleep)\n", (unsigned long long)time_us_64()); stdio_flush();
 
     if (Stat & STA_NODISK) return Stat;
 
-    FCLK_SLOW();
-    CS_HIGH();  /* SD spec: CS must be HIGH during power-up clock sequence */
-    for (n = 10; n; n--) xchg_spi(0xFF);
+    /* FRANK-OS FIX: redundant - init_spi already sets 100 kHz; hang suspected here */
+    // FCLK_SLOW();
+    printf("SD2a: before CS_LOW\n"); stdio_flush();
+    CS_LOW();   /* c64-olimex proven recipe: CS low BEFORE the 80 power-up clocks */
+    printf("SD2b: before first xchg\n"); stdio_flush();
+    xchg_spi(0xFF);
+    printf("SD2c: first xchg done, SSPSR=0x%x SSPCPSR=0x%x SSPCR0=0x%x\n",
+           spi_get_hw(SDCARD_SPI_BUS)->sr, spi_get_hw(SDCARD_SPI_BUS)->cpsr,
+           spi_get_hw(SDCARD_SPI_BUS)->cr0); stdio_flush();
+    for (n = 9; n; n--) xchg_spi(0xFF);   /* + unrolled first byte above = 10 bytes = 80 clocks */
+    printf("SD2d: 80 clocks done\n"); stdio_flush();
+    printf("SD3: 80 power-up clocks sent (CS LOW), sending CMD0\n"); stdio_flush();
 
     ty = 0;
-    if (send_cmd(CMD0, 0) == 1) {
+    BYTE r0 = send_cmd(CMD0, 0);
+    printf("SD4: CMD0(GO_IDLE) R1=0x%02X\n", r0); stdio_flush();
+    if (r0 == 1) {
         t = _millis();
-        if (send_cmd(CMD8, 0x1AA) == 1) {
+        BYTE r8 = send_cmd(CMD8, 0x1AA);
+        printf("SD5: CMD8(SEND_IF_COND) R1=0x%02X\n", r8); stdio_flush();
+        if (r8 == 1) {
             for (n = 0; n < 4; n++) ocr[n] = xchg_spi(0xFF);
             if (ocr[2] == 0x01 && ocr[3] == 0xAA) {
                 while (_millis() < t + timeout && send_cmd(ACMD41, 1UL << 30));
@@ -301,6 +319,8 @@ DSTATUS disk_initialize(BYTE drv) {
     }
     CardType = ty;
     deselect();
+    printf("SD6: init sequence done: CardType=0x%02X (%s)\n", ty,
+           ty ? "card detected" : "NO CARD / init FAILED"); stdio_flush();
 
     if (ty) {
         FCLK_FAST();

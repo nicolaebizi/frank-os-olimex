@@ -689,6 +689,15 @@ void ps2_mouse_poll(void) {
 }
 
 bool ps2_mouse_get_state(int16_t *dx, int16_t *dy, int8_t *wheel, uint8_t *buttons) {
+    // PS/2 not initialized (e.g. BOARD_OLIMEX: PS/2 off) — nothing to report
+    if (!mouse_pio_initialized) {
+        if (dx) *dx = 0;
+        if (dy) *dy = 0;
+        if (wheel) *wheel = 0;
+        if (buttons) *buttons = 0;
+        return false;
+    }
+
     // Process any pending data from the ring buffer
     ps2_mouse_poll();
 
@@ -748,6 +757,11 @@ uint32_t ps2_kbd_get_raw(void) {
 }
 
 int ps2_kbd_get_byte(void) {
+    /* PS/2 not initialized (e.g. BOARD_OLIMEX: PS/2 off, GPIO0/1 = console
+     * UART) — report no data instead of dereferencing a NULL PIO. */
+    if (!kbd_initialized) {
+        return -1;
+    }
     if (pio_sm_is_rx_fifo_empty(ps2_pio, kbd_sm)) {
         return -1;
     }

@@ -186,7 +186,15 @@ void display_init(void) {
     display_bpp        = 4;
     display_video_mode = VIDEO_MODE_640x480x16;
 
+    /* INSTRUMENTATION ONLY: clock reconfig happens inside start_mode_
+     * 640x480x16 -> DispHstxSelDispMode (ClockPllSysFreqVolt). Re-init
+     * stdio after it so the UART baud matches the new clk_sys. */
+    printf("DP1: before clock\n"); stdio_flush();
     start_mode_640x480x16();
+    stdio_init_all();
+    printf("DP2: clock now %lu MHz\n",
+           (unsigned long)(clock_get_hz(clk_sys) / 1000000));
+    stdio_flush();
 
     /* Pre-initialize the 320x240x256 vmode descriptor so that
      * display_set_video_mode can hot-swap without DVI restart. */

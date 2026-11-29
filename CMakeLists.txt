@@ -31,6 +31,10 @@ set(CMAKE_CXX_STANDARD 20)
 
 pico_sdk_init()
 
+# Olimex RP2350PC port (HDMI lane rework, PSRAM CS1=GPIO8, SD spi1,
+# USB HID input, PS/2/NES off, UART console GP0)
+option(BOARD_OLIMEX "Build for Olimex RP2350PC" OFF)
+
 # Tell FreeRTOS port where to find FreeRTOSConfig.h
 set(FREERTOS_CONFIG_FILE_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}/src CACHE STRING "")
 
@@ -51,6 +55,10 @@ set(PSRAM_SPEED "166" CACHE STRING "PSRAM max frequency in MHz (empty to disable
 
 # Flash chip max frequency
 set(FLASH_SPEED "66" CACHE STRING "Flash chip max frequency in MHz")
+
+# CPU clock speed in MHz (empty = header default 504).
+# Validated on Olimex RP2350PC: 378 MHz -> 1.60V, 504 MHz -> 1.65V.
+set(CPU_SPEED "" CACHE STRING "CPU clock in MHz (empty = default 504)")
 
 # Collect MOS2 musl source files
 file(GLOB MUSL_SRC "src/musl/*.c")
@@ -175,6 +183,16 @@ if(FLASH_SPEED)
     target_compile_definitions(frankos PRIVATE FLASH_MAX_FREQ_MHZ=${FLASH_SPEED})
 endif()
 
+# CPU speed + validated voltage (used by main.c via board_config.h)
+if(CPU_SPEED)
+    target_compile_definitions(frankos PRIVATE CPU_CLOCK_MHZ=${CPU_SPEED})
+    if(CPU_SPEED GREATER 420)
+        target_compile_definitions(frankos PRIVATE CPU_VOLTAGE=VREG_VOLTAGE_1_65)
+    else()
+        target_compile_definitions(frankos PRIVATE CPU_VOLTAGE=VREG_VOLTAGE_1_60)
+    endif()
+endif()
+
 # Force-include our DispHSTX config so the library sees it before its own _config.h
 target_compile_options(frankos PRIVATE -include ${CMAKE_CURRENT_LIST_DIR}/src/config.h)
 
@@ -209,6 +227,7 @@ endif()
 target_compile_definitions(frankos PRIVATE
     FRANK_VERSION_STR="${FRANK_VERSION_STR}"
     ${FRANK_DISPLAY_DEFS}
+    $<$<BOOL:${BOARD_OLIMEX}>:BOARD_OLIMEX=1>
     FIRMWARE_OFFSET=256
     M_API_VERSION=28
     MIN_API_VERSION=14

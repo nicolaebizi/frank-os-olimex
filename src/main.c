@@ -1005,22 +1005,41 @@ static void __no_inline_not_in_flash_func(set_flash_timings)(int cpu_mhz) {
 }
 
 int main(void) {
+    /* BOOT DIAGNOSIS: init stdio (UART console) before any vreg/clock work
+     * so early checkpoints are visible if boot dies. stdio_init_all() is
+     * repeated below (after the clock switch) — double init is harmless
+     * (it only reconfigures the same UART and fixes the baud divider for
+     * the new clk_sys). */
+    stdio_init_all();
+    printf("\n== FRANK OS BOOT CHECKPOINT 0 ==\n"); stdio_flush();
 #if CPU_CLOCK_MHZ > 252
     vreg_disable_voltage_limit();
     vreg_set_voltage(CPU_VOLTAGE);
+    printf("CP1: vreg ok\n"); stdio_flush();
     set_flash_timings(CPU_CLOCK_MHZ);
+    printf("CP2: flash timings ok\n"); stdio_flush();
     sleep_ms(100);
 #endif
 
     if (!set_sys_clock_khz(CPU_CLOCK_MHZ * 1000, false)) {
         set_sys_clock_khz(252 * 1000, true);
     }
+    /* BOOT DIAGNOSIS: re-init stdio + flush right after the boot clock
+     * switch (12→504 MHz or 252 fallback) so the UART baud divider is
+     * re-aligned before the next printf. */
+    stdio_init_all(); stdio_flush();
+    /* CP3 fires on both the normal path and the 252 MHz fallback; it
+     * reports the clock actually achieved via clock_get_hz. */
+    printf("CP3: sys clock %lu MHz ok\n",
+           (unsigned long)(clock_get_hz(clk_sys) / 1000000));
+    stdio_flush();
 
     /* ATRANS3: With 16MB flash, 0x10FFF000 maps directly to flash 0xFFF000.
      * Set identity mapping for the top 4MB window (0x10C00000–0x10FFFFFF
      * → flash 0xC00000–0xFFFFFF) so the sys_table at 0x10FFF000 works. */
     qmi_hw->atrans[3] = (0x400u << QMI_ATRANS3_SIZE_LSB)
                        | (0xC00u << QMI_ATRANS3_BASE_LSB);
+    printf("CP4: atrans ok\n"); stdio_flush();
 
     /* Clear SRAM UI-force magic left over from Space-escape boot */
     *SRAM_UIFORCE_ADDR = 0;
@@ -1048,6 +1067,7 @@ int main(void) {
         ram_vector_table[14] = (uint32_t)(uintptr_t)isr_pendsv;
         ram_vector_table[15] = (uint32_t)(uintptr_t)isr_systick;
     }
+    printf("CP5: vectors ok\n"); stdio_flush();
 
     stdio_init_all();
 #if LIB_PICO_STDIO_USB
@@ -1076,6 +1096,12 @@ int main(void) {
     }
 
     printf("\n== FRANK OS ==\n");
+    printf("BUILD: sd2t-nosleep (time frozen suspected)\n"); stdio_flush();
+#ifdef BOARD_OLIMEX
+    printf("Board: Olimex RP2350PC (HDMI D0=12/13 CK=14/15 D2=16/17 D1=18/19, "
+           "PSRAM CS1=GPIO8, SD spi1 CS=9 SCK=10 CMD=11 DAT0=24, "
+           "USB HID, UART console GP0)\n");
+#endif
     printf("CPU: %lu MHz\n", (unsigned long)(clock_get_hz(clk_sys) / 1000000));
     printf("Scheduler: FreeRTOS\n");
 #if DISPHSTX_USE_DVI
@@ -1089,6 +1115,13 @@ int main(void) {
     display_init();
     printf("Display initialized\n"); stdio_flush();
 
+    /* display_init reconfigurează sys clock (252) → UART baud perimat;
+       re-init stdio ca print-urile următoare să fie lizibile */
+    stdio_init_all();
+    printf("CP6: display ok, sys now %lu MHz\n",
+           (unsigned long)(clock_get_hz(clk_sys) / 1000000));
+    stdio_flush();
+
     /* Initialize PSRAM (if HW init is compiled in) and probe size */
 #ifdef PSRAM_MAX_FREQ_MHZ
     uint psram_pin = get_psram_pin();
@@ -1099,6 +1132,10 @@ int main(void) {
     printf("PSRAM: %u KB\n", psram_detected_bytes() / 1024);
     stdio_flush();
 
+#ifndef BOARD_OLIMEX
+    /* PS/2 (unified driver): M2 only. On Olimex RP2350PC PS/2 is OFF —
+     * GPIO0/1 are the UART console / UEXT1, GPIO9 would collide with the
+     * SD CS. Input comes from USB HID exclusively. */
     printf("Initializing PS/2 (unified driver)...\n"); stdio_flush();
     if (ps2_init(pio0, PS2_PIN_CLK, PS2_MOUSE_CLK)) {
         printf("PS/2 PIO initialized (kbd CLK=%d, mouse CLK=%d)\n",
@@ -1120,6 +1157,10 @@ int main(void) {
         printf("PS/2 PIO init failed\n");
     }
     stdio_flush();
+#else
+    printf("PS/2 disabled (Olimex: GPIO0/1 = UART console; input = USB HID)\n");
+    stdio_flush();
+#endif
 
     wm_init();
 
@@ -1136,7 +1177,13 @@ int main(void) {
     settings_load();
 
     /* Initialize DS3231 RTC (bit-banged I2C on configurable pins). */
+#ifndef BOARD_OLIMEX
     rtc_init();
+#else
+    /* No DS3231 on Olimex RP2350PC; GP29/30/31 are the I2S audio header —
+     * leave them alone (clock falls back to internal time). */
+    printf("RTC disabled (Olimex: no DS3231, GP28/29 reserved for audio)\n");
+#endif
 
     /* Initialize sound mixer (starts I2S at 44100 Hz, DMA plays silence) */
     snd_init();
@@ -1159,8 +1206,15 @@ int main(void) {
     /* Install multicore lockout handler on Core 1 so flash_block() can
      * safely pause Core 1 during flash erase/program operations.
      * Done after SD mount to avoid SIO FIFO IRQ interfering with SPI init. */
+    /* INSTRUMENTATION ONLY: DP3-DP6 bracket the core1 remote-exec +
+     * handshake. If DP5 prints but DP6 does not, the hang is inside
+     * DispHstxCore1Wait (core1 busy-loop). */
+    printf("DP3: launching core1\n"); stdio_flush();
     DispHstxCore1Exec(multicore_lockout_victim_init);
+    printf("DP4: core1 launched\n"); stdio_flush();
+    printf("DP5: waiting core1 handshake\n"); stdio_flush();
     DispHstxCore1Wait();
+    printf("DP6: core1 handshake done\n"); stdio_flush();
 
     /* Play startup sound (spawns a one-shot FreeRTOS task) */
     startup_sound_start();
