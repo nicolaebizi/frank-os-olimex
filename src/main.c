@@ -1096,11 +1096,12 @@ int main(void) {
     }
 
     printf("\n== FRANK OS ==\n");
-    printf("BUILD: sd2t-nosleep (time frozen suspected)\n"); stdio_flush();
+    printf("BUILD: v1.04-olimex (Olimex RP2350PC port)\n"); stdio_flush();
 #ifdef BOARD_OLIMEX
     printf("Board: Olimex RP2350PC (HDMI D0=12/13 CK=14/15 D2=16/17 D1=18/19, "
            "PSRAM CS1=GPIO8, SD spi1 CS=9 SCK=10 CMD=11 DAT0=24, "
-           "USB HID, UART console GP0)\n");
+           "ESP12 WiFi on UART0 GP0/1, user console PIO UART GP38/39, "
+           "USB HID)\n");
 #endif
     printf("CPU: %lu MHz\n", (unsigned long)(clock_get_hz(clk_sys) / 1000000));
     printf("Scheduler: FreeRTOS\n");
