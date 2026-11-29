@@ -3,4 +3,5 @@
 	url = https://github.com/raspberrypi/FreeRTOS-Kernel.git
 [submodule "lib/DispHSTX"]
 	path = lib/DispHSTX
-	url = https://github.com/Panda381/DispHSTX.git
+	url = https://github.com/nicolaebizi/DispHSTX.git
+	branch = olimex-port
