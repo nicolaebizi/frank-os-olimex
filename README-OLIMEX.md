@@ -103,6 +103,58 @@ vezi FIX-URILE 2–4); submodule-ul `lib/FreeRTOS-Kernel` e neatinș.
   tale / **ROM images for the emulators (Dendy/NES, ZX Spectrum) are NOT
   included and NOT published** — download legally usable images yourself.
 
+## WIFI / Netcard setup
+
+**Română:**
+
+Netcard-ul = **ESP8266** (testat: **LOLIN D1 mini**) pe **PIO UART GP38/39**:
+**TX placă = GP39 → RX netcard, RX placă = GP38 ← TX netcard**, **GND comun**.
+
+NECESITĂ firmware-ul custom **frank-netcard** pe modul:
+<https://github.com/rh1tech/frank-netcard>
+
+```bash
+git clone https://github.com/rh1tech/frank-netcard
+cd frank-netcard/esp01-firmware && pio run
+python3 ~/.platformio/packages/tool-esptoolpy/esptool.py --port <PORT> --baud 115200 write_flash 0x0 esp01-firmware/.pio/build/esp01/firmware.bin
+```
+
+Pe modul gol: **GPIO0 = GND la alimentare** (intră în bootloader-ul de flash);
+pe plăci cu USB (ex. LOLIN D1 mini): flash-ul pornește automat.
+
+Flow confirmat: boot → mesajul **„[NC] Modem ready"** → **Settings → Network →
+WI-FI → Scan/Join** → IP (confirmat real: rețeaua **DIGI-54fH**, IP
+**192.168.100.31**, **HTTPS google.com în Manul!**).
+
+Notă: firmware-ul AT generic (fără frank-netcard) dă un fals pozitiv
+„Modem ready", dar scan/join **NU funcționează**.
+
+**English:**
+
+The netcard is an **ESP8266** (tested: **LOLIN D1 mini**) on the **PIO UART
+GP38/39**: **board TX = GP39 → netcard RX, board RX = GP38 ← netcard TX**,
+**common GND**.
+
+It **REQUIRES** the custom **frank-netcard** firmware on the module:
+<https://github.com/rh1tech/frank-netcard>
+
+```bash
+git clone https://github.com/rh1tech/frank-netcard
+cd frank-netcard/esp01-firmware && pio run
+python3 ~/.platformio/packages/tool-esptoolpy/esptool.py --port <PORT> --baud 115200 write_flash 0x0 esp01-firmware/.pio/build/esp01/firmware.bin
+```
+
+On a blank module: hold **GPIO0 = GND while powering up** (enters the flash
+bootloader); on USB-equipped boards (e.g. LOLIN D1 mini) flashing starts
+automatically.
+
+Confirmed flow: boot → the **„[NC] Modem ready"** message → **Settings →
+Network → WI-FI → Scan/Join** → IP (really confirmed: **DIGI-54fH** network,
+IP **192.168.100.31**, **HTTPS google.com in Manul!**).
+
+Note: generic AT firmware (without frank-netcard) gives a false-positive
+„Modem ready", but scan/join does **NOT** work.
+
 ## Starea portării / Port status
 
 - **Funcțional / Working:** desktop (window manager, taskbar, Start menu),
