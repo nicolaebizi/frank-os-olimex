@@ -34,7 +34,7 @@ Official: **[frank.rh1.tech](https://frank.rh1.tech/)**
 | Input | **USB HID** — TinyUSB host pe USB-ul nativ al plăcii; PS/2 off; NES pad off (GPIO9 = CS-ul SD) |
 | Consolă | **UART0 GP0/1 @ 115200** — consolă serială de debug/utilizator (adaptor USB, pinii nativi UART0 ai RP2350) |
 | WiFi | **ESP-01/ESP12 netcard pe PIO UART GP38/GP39** @ 115200 (**utilizatorul mută fizic ESP12 pe 38/39!**; TX placă = GP38 → RX ESP12, RX placă = GP39 ← TX ESP12) |
-| RTC | **DS3231 dezactivat** pe Olimex (fără DS3231; GP28/29 = header audio — ceasul cade pe timpul intern) |
+| RTC | **DS3231 funcțional** (user-wired): I2C bit-bang **SCL=GP37 / SDA=GP36**, adresă **0x68**, task 1 Hz → ceasul din taskbar arată ora reală; settings.dat vechi cu pini 28/29 este override-uit (GP29–31 = header I2S audio) — **confirmat pe hardware** |
 
 ## FIX-URILE portării / Port fixes
 
@@ -79,7 +79,7 @@ Rezultat / Result: `build-os-4/frankos.uf2`.
 GP38/GP39 (mutat fizic de utilizator), consola de debug pe UART0 GP0/1,
 inițializarea
 codec-ului ES8311 (LDO GP22 + I2C GP32/33), PS/2 și NES pad dezactivate, RTC
-dezactivat, varianta PIO `audio_i2s_lrck_low` pentru I2S. Fără flag (default)
+DS3231 pe GP36/37, varianta PIO `audio_i2s_lrck_low` pentru I2S. Fără flag (default)
 se obține build-ul upstream pentru placa M2 (netcard pe 38/39, fără ES8311).
 
 Notă / Note: portarea patch-uiește și submodule-ul `lib/DispHSTX`
@@ -158,7 +158,9 @@ Note: generic AT firmware (without frank-netcard) gives a false-positive
 ## Starea portării / Port status
 
 - **Funcțional / Working:** desktop (window manager, taskbar, Start menu),
-  **Minesweeper**, consolă UART de debug, mount SD.
+  **Minesweeper**, consolă UART de debug, mount SD, **RTC DS3231 (SCL=GP37 /
+  SDA=GP36)** — ceas real pe taskbar, **confirmat pe hardware** (I2C 1 Hz pe
+  osciloscop + ceas funcțional, 2026-11-29; release `v1.04-olimex-3`).
 - Restul aplicațiilor builtin / din `/fos/` nu au fost re-testate pe acest
   build / The remaining built-in and `/fos/` apps have not been re-tested on
   this build yet.
